@@ -1,0 +1,33 @@
+# Local credentials and environments
+.env
+.env.*
+!.env.example
+auth/
+credentials/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Data and generated experiment outputs
+dataset/
+build_output*/
+artifacts/
+cache/
+logs/
+runs/
+GT_OT/
+detect_result/
+OT_result*/
+streaming_hota_scores*/
+*.parquet
+*.pt
+*.pth
+*.ckpt
+*.zip
+*.tar
+*.tar.gz
+*.log
+*.pid
+*.lock

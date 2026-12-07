@@ -1,0 +1,56 @@
+# HRAD 数据集划分配置 v3
+# -----------------------------------------------
+# 与 v2 的主要变化：
+#   - val 从原 train 场景中单独划出，不再与 test 相同
+#   - val 选取原则：
+#       行人：1.13-full/6（120m 最高高度）+ 1.14-full/3（120m 定点跟踪）
+#       车辆：1.14-full/7（含公交32.1%+卡车20.5%，覆盖最佳）
+#   - test 保持不变（1.14-full/4,6 + scenec/2,3,4）
+#
+# 标注量：
+#   train  89,148 (64.2%)  13 场景
+#   val    15,820 (11.4%)   3 场景
+#   test   33,862 (24.4%)   5 场景
+#
+# 各类占该类总量比例：
+#   行人：train 65.8% / val 21.6% / test 12.6%
+#   汽车：train 65.0% / val  7.5% / test 27.5%
+#   公交：train 50.7% / val 32.1% / test 17.2%
+#   卡车：train 45.6% / val 20.5% / test 33.9%
+# -----------------------------------------------
+
+dataset_root: /path/to/project
+
+patch:
+  subsize: 640     # 切块边长（像素），与 YOLO 输入尺寸一致
+  gap: 100         # 相邻块重叠宽度（像素）
+  r: 70            # 边界框保留阈值（%），被切割后保留面积 < r% 则丢弃该框
+  workers: 4       # 并行进程数
+
+splits:
+  train:
+    - [UAV-Base-1.13-full, 1]
+    - [UAV-Base-1.13-full, 2]
+    - [UAV-Base-1.13-full, 3]
+    - [UAV-Base-1.13-full, 4]
+    - [UAV-Base-1.13-full, 5]
+    - [UAV-Base-1.14-full, 1]   # 行人 90m 环绕
+    - [UAV-Base-1.14-full, 2]   # 行人 90m 定点
+    - [UAV-Base-1.14-full, 5]   # 车辆 355m 推拍
+    - [UAV-Base-1.14-full, 8]   # 车辆 280m 定点
+    - [UAV-Base-1.14-full, 9]   # 车辆 350m 定点
+    - [SceneC, 1]          # 车辆 350m 推拍
+    - [SceneC, 5]          # 车辆 350m 定点
+    - [SceneC, 6]          # 车辆 120m 环绕
+
+  val:
+    - [UAV-Base-1.13-full, 6]   # 行人 120m 推拍，最高高度
+    - [UAV-Base-1.14-full, 3]   # 行人 120m 定点跟踪
+    - [UAV-Base-1.14-full, 7]   # 车辆 332m 环绕，公交+卡车覆盖最佳
+
+  test:
+    - [UAV-Base-1.14-full, 4]
+    - [UAV-Base-1.14-full, 6]
+    - [SceneC, 2]
+    - [SceneC, 3]
+    - [SceneC, 4]

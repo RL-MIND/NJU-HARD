@@ -1,0 +1,97 @@
+# OT_eval 主实验（streaming-HOTA）
+# ================================
+# 逐字对齐 OT_track_baseline/pipeline/streaming_hota/run_streaming_hota.py 的
+# DETECTORS_REGISTRY / TRACKERS_REGISTRY / SEQUENCES / CMC_VARIANTS 与默认超参。
+# 组合：9 detector × 4 tracker × [sof] × 5 seq。产物落 OT_result_streaming/ov100/。
+#
+# 服务器跑法（conda OT_Eval，默认用卡 2）：
+#   CUDA_VISIBLE_DEVICES=2 python -m OT_eval.run_eval \
+#       --config OT_eval/configs/experiment.yaml
+
+paths:
+  # 服务器上 OT_track_baseline 直接在 HRAD 下（不在 HRAD-Dataset 下）
+  baseline_root: /path/to/project/OT_track_baseline
+  frames_root: /path/to/dataset
+  toolkits_root: /path/to/project/toolkits
+
+run:
+  executor: inprocess          # 与 run_streaming_hota 等价的进程内路径；subprocess 则复用现有脚本
+  overlap: 100                 # run_streaming_hota 默认
+  patch_size: 640              # detect 脚本默认
+  batch_size: 16               # detect 脚本默认（run_detect 未传→用脚本默认）
+  score_thr: 0.25              # detect_script*.py 默认（run_detect 未传 --score_thr）
+  nms_iou: 0.45                # detect_script*.py 默认（跨块 NMS / SAHI merge IoU）
+  merge_nms_type: nms          # detect_script_mmdet.py 默认
+  P: 2.0                       # run_streaming_hota 默认帧间隔
+  conf_thresh: 0.3             # CONF_THRESH（跟踪阶段过滤）
+  tau_budget: null             # run_streaming_hota 默认不施加预算
+  device: cuda:0               # CUDA_VISIBLE_DEVICES=2 下的进程内唯一可见卡
+  reid_weights: osnet_x0_25_msmt17.pt
+  ot_result_dirname: OT_result_streaming   # 与主线一致
+  scores_dirname: streaming_hota_scores
+
+pipeline_defaults:
+  yolo: sliding_window         # detect_script.py：滑窗 + torchvision 逐类 NMS
+  mmdet: sahi_merge            # detect_script_mmdet.py：SAHI + merge_results_by_nms
+
+# --- 检测器：DETECTORS_REGISTRY 全 9 个，ckpt/config 相对 toolkits_root ---
+detectors:
+  # Phase A: Ultralytics 后端（rtdetr-l 内部自动用 RTDETR 类加载）
+  yolov8n:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/yolov8n.pt
+  yolov8m:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/yolov8m.pt
+  yolov5s:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/yolov5s.pt
+  yolov5m:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/yolov5m.pt
+  rtdetr-l:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/rtdetr-l.pt
+  # Phase B: MMDet 后端
+  retinanet:
+    type: mmdet
+    ckpt: runs/baseline_v3/test_weights/retinanet_best_coco_bbox_mAP_epoch_1.pth
+    config: baseline/configs/retinanet.py
+  faster_rcnn:
+    type: mmdet
+    ckpt: runs/baseline_v3/test_weights/faster_rcnn_best_coco_bbox_mAP_epoch_2.pth
+    config: baseline/configs/faster_rcnn.py
+  cascade_rcnn:
+    type: mmdet
+    ckpt: runs/baseline_v3/test_weights/cascade_rcnn_best_coco_bbox_mAP_epoch_5.pth
+    config: baseline/configs/cascade_rcnn.py
+  centernet:
+    type: mmdet
+    ckpt: runs/baseline_v3/test_weights/centernet_best_coco_bbox_mAP_epoch_2.pth
+    config: baseline/configs/centernet.py
+  dino:
+    type: mmdet
+    ckpt: runs/baseline_v3/test_weights/dino_best_coco_bbox_mAP_epoch_1.pth
+    config: baseline/configs/dino.py
+
+# --- 跟踪器：TRACKERS_REGISTRY 全 4 个（顺序同 registry）---
+trackers:
+  deepsort:     {backend: boxmot}
+  bytetrack:    {backend: boxmot}
+  deep_oc_sort: {backend: boxmot}
+  strong_sort:  {backend: boxmot}
+
+# CMC_VARIANTS 默认；deepsort/bytetrack 不支持 CMC 会告警忽略（与主线一致）
+cmc: [sof]
+
+classes: [0, 2, 5, 7]
+
+# SEQUENCES（name=缓存目录名；frames_subdir 相对 frames_root；num_frames 供评测）
+sequences:
+  - {name: SceneC-2, frames_subdir: SceneC/images/2,        num_frames: 153}
+  - {name: SceneC-3, frames_subdir: SceneC/images/3,        num_frames: 203}
+  - {name: SceneC-4, frames_subdir: SceneC/images/4,        num_frames: 201}
+  - {name: UAV-base-4,    frames_subdir: UAV-Base-1.14-full/images/4, num_frames: 113}
+  - {name: UAV-base-6,    frames_subdir: UAV-Base-1.14-full/images/6, num_frames: 273}
+
+output_xlsx: null              # 默认 baseline_root/ot_eval_results.xlsx

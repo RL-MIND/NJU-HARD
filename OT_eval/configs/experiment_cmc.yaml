@@ -1,0 +1,66 @@
+# OT_eval CMC 消融实验
+# ====================
+# 对齐 project_cmc_ablation 记忆的正确跑法：
+#   run_streaming_hota.py --only_cmc none,sof,ecc,orb --only_trackers strong_sort,deep_oc_sort
+# CMC 只影响关联质量，是 tracker 侧的事：
+#   - 只跑 strong_sort / deep_oc_sort（bytetrack/deepsort 结构上不支持 CMC）
+#   - detector 选 1 个好的即可（rtdetr-l）
+#   - 去掉 sift（350m/90m 关键点不足会退化成单位阵，全数据集失效）
+# 除组合外，所有超参与 experiment.yaml 逐字一致（conf 0.3、P2、overlap100）。
+# 产物共享 OT_result_streaming/ov100/：strong_sort_sof 会与主实验 CACHE-HIT 复用，
+# 只新增 strong_sort_none / _ecc / _orb 等。
+#
+# 服务器跑法：
+#   CUDA_VISIBLE_DEVICES=2 python -m OT_eval.run_eval \
+#       --config OT_eval/configs/experiment_cmc.yaml
+
+paths:
+  baseline_root: /path/to/project/OT_track_baseline
+  frames_root: /path/to/dataset
+  toolkits_root: /path/to/project/toolkits
+
+run:
+  executor: inprocess
+  overlap: 100
+  patch_size: 640
+  batch_size: 16
+  score_thr: 0.25
+  nms_iou: 0.45
+  merge_nms_type: nms
+  P: 2.0
+  conf_thresh: 0.3
+  tau_budget: null
+  device: cuda:0
+  reid_weights: osnet_x0_25_msmt17.pt
+  ot_result_dirname: OT_result_streaming    # 与主实验共享，cmc 后缀不冲突
+  scores_dirname: streaming_hota_scores
+
+pipeline_defaults:
+  yolo: sliding_window
+  mmdet: sahi_merge
+
+# 只选一个强 detector 做 CMC 消融
+detectors:
+  rtdetr-l:
+    type: yolo
+    ckpt: runs/baseline_v3/test_weights/rtdetr-l.pt
+
+# 只有这俩支持 CMC
+trackers:
+  strong_sort:  {backend: boxmot}
+  deep_oc_sort: {backend: boxmot}
+
+# 消融变体：去 sift（退化失效）
+cmc: [none, sof, ecc, orb]
+
+classes: [0, 2, 5, 7]
+
+sequences:
+  - {name: SceneC-2, frames_subdir: SceneC/images/2,        num_frames: 153}
+  - {name: SceneC-3, frames_subdir: SceneC/images/3,        num_frames: 203}
+  - {name: SceneC-4, frames_subdir: SceneC/images/4,        num_frames: 201}
+  - {name: UAV-base-4,    frames_subdir: UAV-Base-1.14-full/images/4, num_frames: 113}
+  - {name: UAV-base-6,    frames_subdir: UAV-Base-1.14-full/images/6, num_frames: 273}
+
+# 单独的汇总，避免覆盖主实验 xlsx
+output_xlsx: /path/to/project/OT_track_baseline/ot_eval_cmc_results.xlsx
